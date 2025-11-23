@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>扑克牛牛游戏</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #007700, #004400);
+            color: white;
+            min-height: 100vh;
+            padding: 10px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .game-info {
+            display: flex;
+            justify-content: space-around;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .info-item {
+            text-align: center;
+            margin: 5px 15px;
+        }
+        
+        .players-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .player {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid #ccc;
+            border-radius: 15px;
+            padding: 15px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .player.human {
+            border-color: #ffcc00;
+            background: rgba(255, 204, 0, 0.1);
+        }
+        
+        .player.active {
+            border-color: #00ff00;
+            box-shadow: 0 0 15px #00ff00;
+        }
+        
+        .player.folded {
+            opacity: 0.6;
+            border-color: #ff0000;
+        }
+        
+        .player-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .cards-container {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+        }
+        
+        .card {
+            width: 70px;
+            height: 100px;
+            border: 2px solid #000;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            position: relative;
+            transition: transform 0.3s;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .face-up {
+            background: linear-gradient(135deg, #ffffff, #f0f0f0);
+            color: #000;
+        }
+        
+        .face-down {
+            background: linear-gradient(135deg, #007700, #005500);
+            color: white;
+        }
+        
+        .card-red {
+            color: #ff0000;
+        }
+        
+        .card-black {
+            color: #000000;
+        }
+        
+        .controls {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+        }
+        
+        .bet-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            background: linear-gradient(135deg, #ffcc00, #ff9900);
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            min-width: 100px;
+        }
+        
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(255, 204, 0, 0.4);
+        }
+        
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .bet-input {
+            padding: 10px;
+            border: 2px solid #ffcc00;
+            border-radius: 25px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            text-align: center;
+            width: 120px;
+        }
+        
+        .game-log {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .log-entry {
+            padding: 5px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        @media (max-width: 768px) {
+            .card {
+                width: 50px;
+                height: 75px;
+                font-size: 14px;
+            }
+            
+            button {
+                padding: 10px 15px;
+                min-width: 80px;
+            }
+            
+            .players-container {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .card {
+                width: 40px;
+                height: 60px;
+                font-size: 12px;
+            }
+            
+            .bet-controls {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>♠️ 扑克牛牛游戏 ♥️</h1>
+            <p>牛牛对战 - 体验刺激的扑克博弈</p>
+        </div>
+        
+        <div class="game-info">
+            <div class="info-item">
+                <h3>底池总额</h3>
+                <p id="potAmount">¥0</p>
+            </div>
+            <div class="info-item">
+                <h3>当前回合</h3>
+                <p id="gameStage">准备中</p>
+            </div>
+            <div class="info-item">
+                <h3>当前玩家</h3>
+                <p id="currentPlayer">-</p>
+            </div>
+            <div class="info-item">
+                <h3>最小下注</h3>
+                <p>¥5</p>
+            </div>
+        </div>
+        
+        <div class="players-container" id="playersContainer">
+            <!-- 玩家区域将由JavaScript动态生成 -->
+        </div>
+        
+        <div class="controls">
+            <div class="bet-controls">
+                <button onclick="game.makeBet(5)">下注5元</button>
+                <button onclick="game.makeBet(20)">下注20元</button>
+                <button onclick="game.makeBet(50)">下注50元</button>
+                <input type="number" id="customBet" class="bet-input" placeholder="自定义" min="5" value="5">
+                <button onclick="game.makeCustomBet()">确认下注</button>
+                <button onclick="game.fold()" style="background:linear-gradient(135deg, #ff4444, #cc0000); color:white;">弃牌</button>
+                <button onclick="game.nextGame()" style="background:linear-gradient(135deg, #44ff44, #00cc00); color:black;">下一局</button>
+            </div>
+        </div>
+        
+        <div class="game-log">
+            <h3>游戏日志</h3>
+            <div id="gameLog"></div>
+        </div>
+    </div>
+
+    <script>
+        // 游戏配置
+        const config = {
+            players: 4,
+            initialMoney: 500,
+            minBet: 5,
+            maxBetMultiplier: 1,
+            aiThinkingTime: 1000 // AI思考时间(毫秒)
+        };
+
+        // 扑克牌数据
+        const suits = [
+            { name: 'diamonds', symbol: '♦', color: 'red' },
+            { name: 'clubs', symbol: '♣', color: 'black' },
+            { name: 'hearts', symbol: '♥', color: 'red' },
+            { name: 'spades', symbol: '♠', color: 'black' }
+        ];
+        
+        const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+        const rankValues = { 
+            'A': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, 
+            '9': 9, '10': 10, 'J': 10, 'Q': 10, 'K': 10 
+        };
+
+        class PokerGame {
+            constructor() {
+                this.deck = [];
+                this.players = [];
+                this.pot = 0;
+                this.currentPlayerIndex = 0;
+                this.gameStage = 'preflop'; // preflop, flop, turn, river, showdown
+                this.roundBets = 0;
+                this.lastRaise = 0;
+                this.gameLog = [];
+                this.init();
+            }
+
+            init() {
+                this.createDeck();
+                this.shuffleDeck();
+                this.createPlayers();
+                this.render();
+                this.startNewGame();
+            }
+
+            createDeck() {
+                this.deck = [];
+                for (let suit of suits) {
+                    for (let rank of ranks) {
+                        this.deck.push({
+                            suit: suit.name,
+                            suitSymbol: suit.symbol,
+                            suitColor: suit.color,
+                            rank,
+                            value: rankValues[rank]
+                        });
+                    }
+                }
+            }
+
+            shuffleDeck() {
+                // Fisher-Yates洗牌算法
+                for (let i = this.deck.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]];
+                }
+            }
+
+            createPlayers() {
+                this.players = [];
+                // 人类玩家
+                this.players.push({
+                    id: 0,
+                    name: '您',
+                    money: config.initialMoney,
+                    cards: [],
+                    bet: 0,
+                    folded: false,
+                    isHuman: true,
+                    lastAction: ''
+                });
+                
+                // AI玩家
+                for (let i = 1; i < config.players; i++) {
+                    this.players.push({
+                        id: i,
+                        name: `AI玩家${i}`,
+                        money: config.initialMoney,
+                        cards: [],
+                        bet: 0,
+                        folded: false,
+                        isHuman: false,
+                        lastAction: ''
+                    });
+                }
+            }
+
+            startNewGame() {
+                this.pot = 0;
+                this.gameStage = 'preflop';
+                this.roundBets = 0;
+                this.lastRaise = 0;
+                this.currentPlayerIndex = Math.floor(Math.random() * config.players);
+                
+                // 重置玩家状态
+                this.players.forEach(player => {
+                    player.cards = [];
+                    player.bet = 0;
+                    player.folded = false;
+                    player.lastAction = '';
+                });
+
+                this.createDeck();
+                this.shuffleDeck();
+                this.dealCards();
+                this.addLog('新游戏开始！发牌完成。');
+                this.render();
+                this.playAITurn();
+            }
+
+            dealCards() {
+                // 发前三张牌
+                for (let i = 0; i < 3; i++) {
+                    this.players.forEach(player => {
+                        if (!player.folded) {
+                            const card = this.deck.pop();
+                            card.faceUp = i !== 2; // 第三张牌背面朝上
+                            player.cards.push(card);
+                        }
+                    });
+                }
+            }
+
+            calculateOx(cards) {
+                const values = cards.map(c => c.value);
+                
+                // 检查所有可能的三张牌组合
+                for (let i = 0; i < cards.length; i++) {
+                    for (let j = i + 1; j < cards.length; j++) {
+                        for (let k = j + 1; k < cards.length; k++) {
+                            const sum3 = values[i] + values[j] + values[k];
+                            if (sum3 % 10 === 0) {
+                                const otherValues = values.filter((_, idx) => 
+                                    idx !== i && idx !== j && idx !== k
+                                );
+                                const sum2 = otherValues.reduce((a, b) => a + b, 0);
+                                
+                                if (sum2 % 10 === 0) {
+                                    return { type: '牛牛', value: 10 };
+                                } else {
+                                    return { type: `牛${sum2 % 10}`, value: sum2 % 10 };
+                                }
+                            }
+                        }
+                    }
+                }
+                return { type: '无牛', value: 0 };
+            }
+
+            // 蒙特卡洛胜率模拟 [citation:6][citation:10]
+            monteCarloSimulation(playerCards, publicCards, iterations = 100) {
+                let wins = 0;
+                const knownCards = [...playerCards, ...publicCards];
+                
+                for (let i = 0; i < iterations; i++) {
+                    const simulatedDeck = this.createSimulationDeck(knownCards);
+                    const simulatedPlayers = this.simulateHands(playerCards, publicCards, simulatedDeck);
+                    
+                    if (this.isWinningHand(playerCards, simulatedPlayers)) {
+                        wins++;
+                    }
+                }
+                
+                return wins / iterations;
+            }
+
+            createSimulationDeck(knownCards) {
+                const allCards = [];
+                for (let suit of suits) {
+                    for (let rank of ranks) {
+                        allCards.push({
+                            suit: suit.name,
+                            suitSymbol: suit.symbol,
+                            suitColor: suit.color,
+                            rank,
+                            value: rankValues[rank]
+                        });
+                    }
+                }
+                
+                // 移除已知牌
+                return allCards.filter(card => 
+                    !knownCards.some(known => 
+                        known.rank === card.rank && known.suit === card.suit
+                    )
+                );
+            }
+
+            simulateHands(playerCards, publicCards, deck) {
+                const shuffledDeck = [...deck].sort(() => Math.random() - 0.5);
+                const opponents = [];
+                
+                // 模拟其他玩家的牌
+                for (let i = 0; i < this.players.length - 1; i++) {
+                    const opponentCards = [...publicCards];
+                    // 为每个对手发私有牌
+                    while (opponentCards.length < playerCards.length) {
+                        opponentCards.push(shuffledDeck.pop());
+                    }
+                    opponents.push(opponentCards);
+                }
+                
+                return opponents;
+            }
+
+            isWinningHand(playerCards, opponents) {
+                const playerOx = this.calculateOx(playerCards);
+                
+                for (let opponent of opponents) {
+                    const opponentOx = this.calculateOx(opponent);
+                    if (this.compareHands(playerCards, opponent) <= 0) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            compareHands(hand1, hand2) {
+                const ox1 = this.calculateOx(hand1);
+                const ox2 = this.calculateOx(hand2);
+                
+                if (ox1.value !== ox2.value) {
+                    return ox2.value - ox1.value;
+                }
+                
+                // 牛数相同，比较最大牌
+                return this.compareHighCard(hand1, hand2);
+            }
+
+            compareHighCard(hand1, hand2) {
+                const rankOrder = { 'A': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, 
+                                  '9': 9, '10': 10, 'J': 11, 'Q': 12, 'K': 13 };
+                const suitOrder = { 'diamonds': 1, 'clubs': 2, 'hearts': 3, 'spades': 4 };
+                
+                const sorted1 = [...hand1].sort((a, b) => 
+                    rankOrder[b.rank] - rankOrder[a.rank] || suitOrder[b.suit] - suitOrder[a.suit]
+                );
+                const sorted2 = [...hand2].sort((a, b) => 
+                    rankOrder[b.rank] - rankOrder[a.rank] || suitOrder[b.suit] - suitOrder[a.suit]
+                );
+                
+                for (let i = 0; i < Math.min(sorted1.length, sorted2.length); i++) {
+                    if (rankOrder[sorted1[i].rank] !== rankOrder[sorted2[i].rank]) {
+                        return rankOrder[sorted2[i].rank] - rankOrder[sorted1[i].rank];
+                    }
+                    if (suitOrder[sorted1[i].suit] !== suitOrder[sorted2[i].suit]) {
+                        return suitOrder[sorted2[i].suit] - suitOrder[sorted1[i].suit];
+                    }
+                }
+                return 0;
+            }
+
+            makeBet(amount) {
+                const player = this.players[this.currentPlayerIndex];
+                if (!player || player.folded || player.isHuman) return;
+                
+                const betAmount = Math.min(amount, player.money, this.pot * config.maxBetMultiplier);
+                if (betAmount >= config.minBet) {
+                    player.money -= betAmount;
+                    player.bet += betAmount;
+                    this.pot += betAmount;
+                    player.lastAction = `下注¥${betAmount}`;
+                    this.addLog(`${player.name} ${player.lastAction}`);
+                    this.nextPlayer();
+                }
+            }
+
+            makeCustomBet() {
+                const input = document.getElementById('customBet');
+                const amount = parseInt(input.value) || config.minBet;
+                this.makeBet(amount);
+            }
+
+            fold() {
+                const player = this.players[this.currentPlayerIndex];
+                if (player && !player.folded) {
+                    player.folded = true;
+                    player.lastAction = '弃牌';
+                    this.addLog(`${player.name} 选择弃牌`);
+                    this.nextPlayer();
+                }
+            }
+
+            nextPlayer() {
+                do {
+                    this.currentPlayerIndex = (this.currentPlayerIndex + 1) % this.players.length;
+                } while (this.players[this.currentPlayerIndex].folded);
+                
+                this.render();
+                this.playAITurn();
+            }
+
+            playAITurn() {
+                const currentPlayer = this.players[this.currentPlayerIndex];
+                if (!currentPlayer.isHuman && !currentPlayer.folded) {
+                    setTimeout(() => {
+                        // AI决策基于蒙特卡洛模拟胜率 [citation:6]
+                        const winRate = this.monteCarloSimulation(
+                            currentPlayer.cards,
+                            this.getPublicCards(),
+                            50 // 模拟次数
+                        );
+                        
+                        let action;
+                        if (winRate > 0.7) {
+                            // 高胜率，下大注
+                            const betAmount = Math.min(100, currentPlayer.money, this.pot);
+                            this.makeBet(betAmount);
+                        } else if (winRate > 0.4) {
+                            // 中等胜率，下小注
+                            this.makeBet(config.minBet);
+                        } else {
+                            // 低胜率，弃牌
+                            this.fold();
+                        }
+                    }, config.aiThinkingTime);
+                }
+            }
+
+            getPublicCards() {
+                const publicCards = [];
+                this.players.forEach(player => {
+                    player.cards.forEach(card => {
+                        if (card.faceUp) {
+                            publicCards.push(card);
+                        }
+                    });
+                });
+                return publicCards;
+            }
+
+            addLog(message) {
+                this.gameLog.push(message);
+                const logElement = document.getElementById('gameLog');
+                if (logElement) {
+                    const logEntry = document.createElement('div');
+                    logEntry.className = 'log-entry';
+                    logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+                    logElement.appendChild(logEntry);
+                    logElement.scrollTop = logElement.scrollHeight;
+                }
+            }
+
+            render() {
+                this.renderPlayers();
+                this.updateGameInfo();
+            }
+
+            renderPlayers() {
+                const container = document.getElementById('playersContainer');
+                container.innerHTML = '';
+                
+                this.players.forEach((player, index) => {
+                    const playerElement = document.createElement('div');
+                    playerElement.className = `player ${player.isHuman ? 'human' : ''} ${
+                        index === this.currentPlayerIndex ? 'active' : ''
+                    } ${player.folded ? 'folded' : ''}`;
+                    
+                    const oxResult = player.cards.length >= 3 ? this.calculateOx(player.cards) : null;
+                    
+                    playerElement.innerHTML = `
+                        <div class="player-header">
+                            <h3>${player.name}</h3>
+                            <span>¥${player.money}</span>
+                        </div>
+                        <div>下注: ¥${player.bet} ${player.lastAction ? `(${player.lastAction})` : ''}</div>
+                        <div class="cards-container">
+                            ${player.cards.map(card => `
+                                <div class="card ${card.faceUp ? 'face-up' : 'face-down'} ${
+                                    card.faceUp ? `card-${card.suitColor}` : ''
+                                }">
+                                    ${card.faceUp ? `
+                                        <div>${card.rank}</div>
+                                        <div>${card.suitSymbol}</div>
+                                    ` : '?'}
+                                </div>
+                            `).join('')}
+                        </div>
+                        ${oxResult ? `<div>牌型: <strong>${oxResult.type}</strong></div>` : ''}
+                        ${player.folded ? '<div style="color:#ff4444;"><strong>已弃牌</strong></div>' : ''}
+                    `;
+                    
+                    container.appendChild(playerElement);
+                });
+            }
+
+            updateGameInfo() {
+                document.getElementById('potAmount').textContent = `¥${this.pot}`;
+                document.getElementById('gameStage').textContent = this.getStageName(this.gameStage);
+                document.getElementById('currentPlayer').textContent = 
+                    this.players[this.currentPlayerIndex]?.name || '-';
+            }
+
+            getStageName(stage) {
+                const stages = {
+                    'preflop': '第一轮下注',
+                    'flop': '第二轮下注', 
+                    'turn': '第三轮下注',
+                    'river': '最后下注',
+                    'showdown': '摊牌比大小'
+                };
+                return stages[stage] || stage;
+            }
+
+            nextGame() {
+                this.startNewGame();
+            }
+        }
+
+        // 初始化游戏
+        let game;
+        document.addEventListener('DOMContentLoaded', () => {
+            game = new PokerGame();
+        });
+    </script>
+</body>
+</html>
